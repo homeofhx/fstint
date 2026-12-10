@@ -19,6 +19,8 @@ struct ContentView: View {
                     Toggle("Launch at Login", isOn: $controller.launchAtLogin)
                 }.toggleStyle(.checkbox)
 
+                if controller.isEnabled { SamplingIntervalRow() }
+
                 QuitMenuEntry()
             }
         }.padding(13).frame(width: 325)
@@ -49,6 +51,62 @@ struct ContentView: View {
         }.controlSize(.small)
     }
 
+}
+
+private struct SamplingIntervalRow: View {
+    @EnvironmentObject private var controller: TintController
+    @State private var intervalText = ""
+
+    var body: some View {
+        HStack {
+            HStack {
+                Text("Color sampling interval:")
+                TextField("", text: $intervalText)
+                    .frame(width: 40)
+                    .multilineTextAlignment(.trailing)
+                    .onSubmit(commitInterval)
+                    .onChange(of: intervalText) { _, newValue in
+                        let sanitizedValue = sanitized(newValue)
+                        if sanitizedValue != newValue { intervalText = sanitizedValue }
+                    }.accessibilityLabel("Color sampling interval in seconds")
+                Text("s")
+            }
+
+            Spacer()
+
+            Button("Reset") {
+                controller.resetSamplingInterval()
+                syncFromController()
+            }
+        }.controlSize(.regular).onAppear(perform: syncFromController)
+    }
+
+    private func commitInterval() {
+        guard let interval = TimeInterval(intervalText), interval > 0, interval.isFinite else {
+            syncFromController()
+            return
+        }
+
+        controller.setSamplingInterval(interval)
+        syncFromController()
+    }
+
+    private func syncFromController() {
+        intervalText = String(controller.samplingInterval)
+    }
+
+    private func sanitized(_ value: String) -> String {
+        var hasDecimalPoint = false
+
+        return String(value.filter { character in
+            if character >= "0" && character <= "9" { return true }
+            if character == "." && !hasDecimalPoint {
+                hasDecimalPoint = true
+                return true
+            }
+            return false
+        })
+    }
 }
 
 private struct QuitMenuEntry: View {

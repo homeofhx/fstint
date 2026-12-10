@@ -17,6 +17,7 @@ enum TintStatus: Equatable {
 final class TintController: ObservableObject {
 
     static let shared = TintController()
+    static let defaultSamplingInterval: TimeInterval = 1.5
 
     @Published var isEnabled: Bool {
         didSet {
@@ -37,6 +38,14 @@ final class TintController: ObservableObject {
         }
     }
 
+    @Published private(set) var samplingInterval: TimeInterval {
+        didSet {
+            guard samplingInterval != oldValue else { return }
+            UserDefaults.standard.set(samplingInterval, forKey: Defaults.samplingInterval)
+            if hasStarted { startRefreshTimer() }
+        }
+    }
+
     @Published private(set) var status: TintStatus = .waiting
 
     var menuBarSymbol: String {
@@ -52,6 +61,7 @@ final class TintController: ObservableObject {
 
     private enum Defaults {
         static let enabled = "FSTint.isEnabled"
+        static let samplingInterval = "FSTint.samplingInterval"
     }
 
     private let overlay = MenuBarTintOverlay()
@@ -68,6 +78,11 @@ final class TintController: ObservableObject {
     private init() {
         isEnabled = UserDefaults.standard.object(forKey: Defaults.enabled) as? Bool ?? true
         launchAtLogin = SMAppService.mainApp.status == .enabled
+
+        let savedSamplingInterval = UserDefaults.standard.double(forKey: Defaults.samplingInterval)
+        samplingInterval = savedSamplingInterval > 0 && savedSamplingInterval.isFinite
+            ? savedSamplingInterval
+            : Self.defaultSamplingInterval
     }
 
     func start() {
@@ -106,6 +121,15 @@ final class TintController: ObservableObject {
         refreshTask = Task { [weak self] in
             await self?.evaluateCurrentSpace()
         }
+    }
+
+    func setSamplingInterval(_ interval: TimeInterval) {
+        guard interval > 0, interval.isFinite else { return }
+        samplingInterval = interval
+    }
+
+    func resetSamplingInterval() {
+        samplingInterval = Self.defaultSamplingInterval
     }
 
     func requestScreenRecordingPermission() {
@@ -167,12 +191,16 @@ final class TintController: ObservableObject {
     }
 
     private func startTimers() {
-        refreshTimer = Timer.scheduledTimer(withTimeInterval: 1.5, repeats: true) { [weak self] _ in
-            MainActor.assumeIsolated { self?.refreshNow() }
-        }
-
+        startRefreshTimer()
         pointerTimer = Timer.scheduledTimer(withTimeInterval: 0.12, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.updatePointerAvoidance() }
+        }
+    }
+
+    private func startRefreshTimer() {
+        refreshTimer?.invalidate()
+        refreshTimer = Timer.scheduledTimer(withTimeInterval: samplingInterval, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated { self?.refreshNow() }
         }
     }
 
