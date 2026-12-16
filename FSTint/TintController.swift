@@ -38,6 +38,12 @@ final class TintController: ObservableObject {
         }
     }
 
+    @Published var crossfadeEnabled: Bool {
+        didSet {
+            UserDefaults.standard.set(crossfadeEnabled, forKey: Defaults.crossfadeEnabled)
+        }
+    }
+
     @Published private(set) var samplingInterval: TimeInterval {
         didSet {
             guard samplingInterval != oldValue else { return }
@@ -61,6 +67,7 @@ final class TintController: ObservableObject {
 
     private enum Defaults {
         static let enabled = "FSTint.isEnabled"
+        static let crossfadeEnabled = "FSTint.crossfadeEnabled"
         static let samplingInterval = "FSTint.samplingInterval"
     }
 
@@ -78,6 +85,7 @@ final class TintController: ObservableObject {
     private init() {
         isEnabled = UserDefaults.standard.object(forKey: Defaults.enabled) as? Bool ?? true
         launchAtLogin = SMAppService.mainApp.status == .enabled
+        crossfadeEnabled = UserDefaults.standard.object(forKey: Defaults.crossfadeEnabled) as? Bool ?? true
 
         let savedSamplingInterval = UserDefaults.standard.double(forKey: Defaults.samplingInterval)
         samplingInterval = savedSamplingInterval > 0 && savedSamplingInterval.isFinite
@@ -268,7 +276,8 @@ final class TintController: ObservableObject {
             status = .tinting(applicationName)
             overlay.show(columnImage: columnImage,
                          on: builtInDisplay.screen,
-                         height: builtInDisplay.menuBarHeight)
+                         height: builtInDisplay.menuBarHeight,
+                         crossfade: crossfadeEnabled)
             updatePointerAvoidance()
         } catch is CancellationError {
             return

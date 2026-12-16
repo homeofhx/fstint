@@ -7,8 +7,9 @@ final class MenuBarTintOverlay {
     private var panel: TintPanel?
     private var shouldBeVisible = false
     private var isTemporarilyHidden = false
+    private let colorTransitionKey = "FSTint.colorTransition"
 
-    func show(columnImage: CGImage, on screen: NSScreen, height: CGFloat) {
+    func show(columnImage: CGImage, on screen: NSScreen, height: CGFloat, crossfade: Bool) {
         let panel = panel ?? makePanel()
         self.panel = panel
 
@@ -21,12 +22,17 @@ final class MenuBarTintOverlay {
         panel.setFrame(tintFrame, display: false)
         panel.colorSpace = screen.colorSpace
         if let layer = panel.contentView?.layer {
-            if layer.contents != nil {
+            CATransaction.begin()
+            CATransaction.setDisableActions(true)
+
+            if !crossfade {
+                layer.removeAnimation(forKey: colorTransitionKey)
+            } else if layer.contents != nil {
                 let transition = CATransition()
                 transition.type = .fade
                 transition.duration = 0.5
                 transition.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
-                layer.add(transition, forKey: "FSTint.colorTransition")
+                layer.add(transition, forKey: colorTransitionKey)
             }
 
             layer.contents = columnImage
@@ -34,6 +40,7 @@ final class MenuBarTintOverlay {
             layer.contentsScale = screen.backingScaleFactor
             layer.magnificationFilter = .nearest
             layer.minificationFilter = .nearest
+            CATransaction.commit()
         }
         shouldBeVisible = true
 

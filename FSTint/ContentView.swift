@@ -9,7 +9,6 @@ struct ContentView: View {
             if controller.status == .permissionRequired {
                 permissionLine
                 Divider()
-                QuitMenuEntry()
             } else {
                 statusLine
                 Divider()
@@ -19,10 +18,21 @@ struct ContentView: View {
                     Toggle("Launch at Login", isOn: $controller.launchAtLogin)
                 }.toggleStyle(.checkbox)
 
-                if controller.isEnabled { SamplingIntervalRow() }
-
-                QuitMenuEntry()
+                if controller.isEnabled {
+                    Toggle("Crossfade transition when tinting", isOn: $controller.crossfadeEnabled).toggleStyle(.checkbox)
+                    SamplingIntervalRow()
+                }
             }
+
+            Link(destination: URL(string: "https://github.com/homeofhx/fstint/releases/latest")!) {
+                MenuEntryLabel(title: "Get the Latest Release")
+            }.buttonStyle(.plain)
+
+            Button {
+                NSApp.terminate(nil)
+            } label: {
+                MenuEntryLabel(title: "Quit!", shortcut: "Command + Esc")
+            }.buttonStyle(.plain).keyboardShortcut(.escape, modifiers: .command)
         }.padding(13).frame(width: 325)
     }
 
@@ -109,20 +119,20 @@ private struct SamplingIntervalRow: View {
     }
 }
 
-private struct QuitMenuEntry: View {
+private struct MenuEntryLabel: View {
+    let title: String
+    var shortcut: String? = nil
+
     @State private var isHovered = false
 
     var body: some View {
-        Button {
-            NSApp.terminate(nil)
-        } label: {
-            HStack {
-                Text("Quit!")
-                Spacer()
-                Text("Command + Esc").foregroundStyle(isHovered ? Color.white.opacity(0.8) : Color(nsColor: .secondaryLabelColor))
-            }.padding(.horizontal, 8).padding(.vertical, 5).contentShape(Rectangle())
-        }.buttonStyle(.plain)
-            .keyboardShortcut(.escape, modifiers: .command)
+        HStack {
+            Text(title)
+            Spacer()
+            if let shortcut {
+                Text(shortcut).foregroundStyle(isHovered ? Color.white.opacity(0.8) : Color(nsColor: .secondaryLabelColor))
+            }
+        }.padding(.horizontal, 8).padding(.vertical, 5).contentShape(Rectangle())
             .foregroundStyle(isHovered ? Color.white : Color.primary)
             .background(isHovered ? Color.accentColor : .clear, in: RoundedRectangle(cornerRadius: 5, style: .continuous))
             .frame(maxWidth: .infinity)
