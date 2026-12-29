@@ -19,6 +19,8 @@ Download the latest release from the [Releases page](https://github.com/homeofhx
 
 - Applies the tint only to the MacBook's built-in display's Menu Bar area.
 
+- Optionally tints the entire Menu Bar with the most common sampled color instead of a per-column color map.
+
 - Temporarily hides the color tint when the mouse cursor reaches the Menu Bar.
 
 - Runs as a menu bar app, and it supports launching automatically at login.
@@ -39,9 +41,9 @@ Download the latest release from the [Releases page](https://github.com/homeofhx
 
 3. ScreenCaptureKit captures two logical rows of the full-screen app beginning two points below the built-in display's Menu Bar area.
 
-4. FSTint selects a median color for every horizontal display column and builds a one-pixel-high color map.
+4. By default, FSTint selects a median color for every horizontal display column and builds a 1 pixel high color map. The "Tint to a single color" option instead chooses the most common sampled color.
 
-5. A click-through AppKit panel stretches that map vertically across the Menu Bar area.
+5. A click-through AppKit panel stretches the color map vertically across the Menu Bar area.
 
 ## Privacy
 

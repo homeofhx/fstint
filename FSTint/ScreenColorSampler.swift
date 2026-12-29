@@ -6,7 +6,8 @@ import ScreenCaptureKit
 enum ScreenColorSampler {
     static func sampleTopColumns(of application: SCRunningApplication,
                                  on display: SCDisplay,
-                                 belowMenuBarHeight menuBarHeight: CGFloat) async throws -> CGImage {
+                                 belowMenuBarHeight menuBarHeight: CGFloat,
+                                 singleColor: Bool = false) async throws -> CGImage {
         let filter = SCContentFilter(display: display, including: [application], exceptingWindows: [])
         filter.includeMenuBar = false
 
@@ -28,14 +29,27 @@ enum ScreenColorSampler {
 
         let image = try await SCScreenshotManager.captureImage(contentFilter: filter, configuration: configuration)
 
-        guard let rgbaImage = rgbaPixels(in: image),
-              let columnPixels = medianPixelForEachColumn(rgbaImage.pixels, width: rgbaImage.width, height: rgbaImage.height),
-              let columnImage = makeColumnImage(from: columnPixels)
-        else {
+        guard let rgbaImage = rgbaPixels(in: image) else {
             throw SamplingError.couldNotReadPixels
         }
 
-        return columnImage
+        let sampledColors: [RGBPixel]
+        if singleColor {
+            guard let mostCommonColor = mostCommonPixel(rgbaImage.pixels, width: rgbaImage.width, height: rgbaImage.height) else {
+                throw SamplingError.couldNotReadPixels
+            }
+            sampledColors = [mostCommonColor]
+        } else {
+            guard let columnPixels = medianPixelForEachColumn(rgbaImage.pixels, width: rgbaImage.width, height: rgbaImage.height) else {
+                throw SamplingError.couldNotReadPixels
+            }
+            sampledColors = columnPixels
+        }
+
+        guard let colorImage = makeColumnImage(from: sampledColors) else {
+            throw SamplingError.couldNotReadPixels
+        }
+        return colorImage
     }
 
     private static func rgbaPixels(in image: CGImage) -> (pixels: [UInt8], width: Int, height: Int)? {
@@ -94,6 +108,31 @@ enum ScreenColorSampler {
         }
 
         return columns
+    }
+
+    private static func mostCommonPixel(_ rgbaPixels: [UInt8], width: Int, height: Int) -> RGBPixel? {
+        guard width > 0, height > 0, rgbaPixels.count >= width * height * 4 else { return nil }
+
+        // Group nearby RGB values into 4-bit-per-channel buckets so minor capture noise does not split colors.
+        var histogram = [Int: (count: Int, red: Int, green: Int, blue: Int)]()
+        for index in stride(from: 0, to: width * height * 4, by: 4) {
+            guard rgbaPixels[index + 3] > 16 else { continue }
+            let red = Int(rgbaPixels[index])
+            let green = Int(rgbaPixels[index + 1])
+            let blue = Int(rgbaPixels[index + 2])
+            let key = ((red >> 4) << 8) | ((green >> 4) << 4) | (blue >> 4)
+            var bucket = histogram[key, default: (count: 0, red: 0, green: 0, blue: 0)]
+            bucket.count += 1
+            bucket.red += red
+            bucket.green += green
+            bucket.blue += blue
+            histogram[key] = bucket
+        }
+
+        guard let mostCommonBucket = histogram.values.max(by: { $0.count < $1.count }) else { return nil }
+        return RGBPixel(red: UInt8(mostCommonBucket.red / mostCommonBucket.count),
+                        green: UInt8(mostCommonBucket.green / mostCommonBucket.count),
+                        blue: UInt8(mostCommonBucket.blue / mostCommonBucket.count))
     }
 
     private static func makeColumnImage(from pixels: [RGBPixel]) -> CGImage? {

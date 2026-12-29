@@ -20,6 +20,7 @@ struct ContentView: View {
 
                 if controller.isEnabled {
                     Toggle("Crossfade transition when tinting", isOn: $controller.crossfadeEnabled).toggleStyle(.checkbox)
+                    Toggle("Tint to a single color", isOn: $controller.singleColorEnabled).toggleStyle(.checkbox)
                     SamplingIntervalRow()
                 }
             }

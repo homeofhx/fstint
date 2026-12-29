@@ -44,6 +44,14 @@ final class TintController: ObservableObject {
         }
     }
 
+    @Published var singleColorEnabled: Bool {
+        didSet {
+            guard singleColorEnabled != oldValue else { return }
+            UserDefaults.standard.set(singleColorEnabled, forKey: Defaults.singleColorEnabled)
+            refreshNow()
+        }
+    }
+
     @Published private(set) var samplingInterval: TimeInterval {
         didSet {
             guard samplingInterval != oldValue else { return }
@@ -68,6 +76,7 @@ final class TintController: ObservableObject {
     private enum Defaults {
         static let enabled = "FSTint.isEnabled"
         static let crossfadeEnabled = "FSTint.crossfadeEnabled"
+        static let singleColorEnabled = "FSTint.singleColorEnabled"
         static let samplingInterval = "FSTint.samplingInterval"
     }
 
@@ -86,6 +95,7 @@ final class TintController: ObservableObject {
         isEnabled = UserDefaults.standard.object(forKey: Defaults.enabled) as? Bool ?? true
         launchAtLogin = SMAppService.mainApp.status == .enabled
         crossfadeEnabled = UserDefaults.standard.object(forKey: Defaults.crossfadeEnabled) as? Bool ?? true
+        singleColorEnabled = UserDefaults.standard.object(forKey: Defaults.singleColorEnabled) as? Bool ?? false
 
         let savedSamplingInterval = UserDefaults.standard.double(forKey: Defaults.samplingInterval)
         samplingInterval = savedSamplingInterval > 0 && savedSamplingInterval.isFinite
@@ -269,7 +279,8 @@ final class TintController: ObservableObject {
 
             let columnImage = try await ScreenColorSampler.sampleTopColumns(of: application,
                                                                             on: display,
-                                                                            belowMenuBarHeight: builtInDisplay.menuBarHeight)
+                                                                            belowMenuBarHeight: builtInDisplay.menuBarHeight,
+                                                                            singleColor: singleColorEnabled)
             try Task.checkCancellation()
 
             let applicationName = foregroundApplication.localizedName ?? application.applicationName
